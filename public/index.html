@@ -5,86 +5,201 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Token-Zähler</title>
 <style>
-  :root { color-scheme: light dark; --bg:#fff; --fg:#111; --muted:#666; --border:#ddd; --focus:#4a7cf6; --err:#c0392b; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#16171a; --fg:#eee; --muted:#9a9a9a; --border:#333; --err:#ff7b6b; } }
+  :root {
+    color-scheme: light dark;
+    --bg: #f6f6f4; --surface: #ffffff; --fg: #17181a; --muted: #6b6e73;
+    --border: #e2e2de; --focus: #3b6fe0; --err: #b3261e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #111214; --surface: #1a1c1f; --fg: #ececec; --muted: #9a9ea5;
+      --border: #2c2f34; --err: #ff8a80;
+    }
+  }
   * { box-sizing: border-box; }
-  body { margin:0; font: 15px/1.5 system-ui, sans-serif; background:var(--bg); color:var(--fg); }
-  main { max-width: 760px; margin: 0 auto; padding: 24px 16px; }
-  h1 { font-size: 20px; margin: 0 0 16px; }
-  textarea { width:100%; min-height: 220px; padding:12px; font: inherit; color: inherit; background: var(--bg); border:1px solid var(--border); border-radius:8px; resize:vertical; }
-  .row { display:flex; justify-content:space-between; align-items:center; gap:12px; margin:8px 0 20px; color:var(--muted); font-size:13px; }
+  body {
+    margin: 0; min-height: 100vh; background: var(--bg); color: var(--fg);
+    font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+    display: flex; flex-direction: column; align-items: center;
+  }
+  main { width: 100%; max-width: 1080px; padding: 48px 20px 64px; text-align: center; }
+  h1 { font-size: 26px; font-weight: 650; margin: 0 0 6px; letter-spacing: -0.01em; }
+  .lead { color: var(--muted); margin: 0 auto 28px; max-width: 560px; }
+
+  .input-wrap { max-width: 720px; margin: 0 auto; text-align: left; }
+  .label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+  textarea {
+    width: 100%; min-height: 180px; padding: 16px; font: inherit; color: inherit;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+    resize: vertical;
+  }
   textarea:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-  table { width:100%; border-collapse: collapse; }
-  th, td { text-align:left; padding:8px; border-bottom:1px solid var(--border); }
-  th:last-child, td:last-child { text-align:right; }
-  td.num { text-align:right; font-variant-numeric: tabular-nums; font-weight:600; }
+  .meta {
+    display: flex; justify-content: space-between; gap: 12px; margin-top: 8px;
+    font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums;
+  }
+
+  .columns {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px; margin-top: 36px; text-align: left;
+  }
+  @media (max-width: 800px) { .columns { grid-template-columns: 1fr; } }
+
+  .column {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+    padding: 16px; display: flex; flex-direction: column; gap: 8px; min-width: 0;
+  }
+  .column-head {
+    display: flex; align-items: center; gap: 8px; font-weight: 600;
+    padding-bottom: 10px; border-bottom: 1px solid var(--border);
+  }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); flex: none; }
+  .column[data-provider="OpenAI"] { --accent: #10a37f; }
+  .column[data-provider="Google"] { --accent: #3b78e7; }
+  .column[data-provider="Anthropic"] { --accent: #d97757; }
+
+  .row {
+    display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
+    padding: 8px 0; border-bottom: 1px solid var(--border);
+  }
+  .row:last-child { border-bottom: 0; }
+  .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tokens { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .row.failed .tokens { color: var(--err); font-weight: 500; font-size: 13px; white-space: normal; text-align: right; }
+
   .muted { color: var(--muted); font-size: 13px; }
-  .err { color: var(--err); font-size: 13px; font-weight: 400; }
-  .note { margin-top:20px; font-size:13px; color:var(--muted); }
+  .empty { color: var(--muted); font-size: 13px; padding: 12px 0; margin: 0; }
+  .empty.error { color: var(--err); }
+  .status { min-height: 1.5em; }
+  .note { margin-top: 32px; font-size: 13px; color: var(--muted); }
 </style>
 </head>
 <body>
 <main>
   <h1>Token-Zähler</h1>
-  <textarea id="text" placeholder="Text hier einfügen …" aria-label="Text"></textarea>
-  <div class="row">
-    <span id="stats" aria-live="polite">0 Zeichen</span>
-    <span id="status" class="muted"></span>
+  <p class="lead">Text einfügen und sehen, wie viele Tokens er bei den Modellen der drei Anbieter ergibt.</p>
+
+  <div class="input-wrap">
+    <label for="text" class="label">Text</label>
+    <textarea id="text" placeholder="Text hier einfügen …"></textarea>
+    <div class="meta">
+      <span id="stats">0 Zeichen</span>
+      <span id="status" class="status"></span>
+    </div>
   </div>
-  <table>
-    <thead><tr><th>Modell</th><th>Anbieter</th><th>Tokens</th></tr></thead>
-    <tbody id="rows"><tr><td colspan="3" class="muted">Text eingeben, um die Zählung zu sehen.</td></tr></tbody>
-  </table>
-  <p class="note">Gezählt wird der reine Text. Chat-Formatierung (Rollen, Systemnachrichten, Tool-Definitionen) kommt beim Senden an das Modell noch dazu.</p>
+
+  <section class="columns" id="columns" aria-live="polite"></section>
+
+  <p class="note">Gezählt wird der reine Text. Chat-Formatierung, Systemnachrichten und Tool-Definitionen kommen beim Senden noch dazu.</p>
 </main>
+
 <script>
+  const PROVIDERS = [
+    { key: "OpenAI", title: "OpenAI" },
+    { key: "Google", title: "Google" },
+    { key: "Anthropic", title: "Claude" },
+  ];
+
   const textEl = document.getElementById("text");
-  const rowsEl = document.getElementById("rows");
+  const columnsEl = document.getElementById("columns");
   const statsEl = document.getElementById("stats");
   const statusEl = document.getElementById("status");
+
+  let configured = new Set(PROVIDERS.map((p) => p.key));
   let timer, controller, seq = 0;
 
   const fmt = (n) => n.toLocaleString("de-DE");
 
-  function renderMessage(text, cls = "muted") {
-    rowsEl.innerHTML = "";
-    const tr = document.createElement("tr");
-    const td = document.createElement("td");
-    td.colSpan = 3;
-    td.className = cls;
-    td.textContent = text;
-    tr.appendChild(td);
-    rowsEl.appendChild(tr);
+  function makeColumn(provider) {
+    const col = document.createElement("div");
+    col.className = "column";
+    col.dataset.provider = provider.key;
+
+    const head = document.createElement("div");
+    head.className = "column-head";
+    const dot = document.createElement("span");
+    dot.className = "dot";
+    dot.setAttribute("aria-hidden", "true");
+    const title = document.createElement("span");
+    title.textContent = provider.title;
+    head.append(dot, title);
+    col.appendChild(head);
+    return col;
   }
 
-  function renderResults(results) {
-    rowsEl.innerHTML = "";
-    for (const r of results) {
-      const tr = document.createElement("tr");
-      const name = document.createElement("td");
-      name.textContent = r.label;
-      const prov = document.createElement("td");
-      prov.textContent = r.provider;
-      const num = document.createElement("td");
-      num.className = "num";
-      if (r.tokens === null) {
-        num.textContent = "–";
-        const e = document.createElement("div");
-        e.className = "err";
-        e.textContent = r.error;
-        num.appendChild(e);
-      } else {
-        num.textContent = fmt(r.tokens);
-      }
-      tr.append(name, prov, num);
-      rowsEl.appendChild(tr);
+  function note(col, text, isError = false) {
+    const p = document.createElement("p");
+    p.className = isError ? "empty error" : "empty";
+    p.textContent = text;
+    col.appendChild(p);
+  }
+
+  function renderColumns(results) {
+    columnsEl.innerHTML = "";
+    const visible = PROVIDERS.filter((p) => configured.has(p.key));
+
+    if (visible.length === 0) {
+      const p = document.createElement("p");
+      p.className = "empty";
+      p.style.gridColumn = "1 / -1";
+      p.textContent = "Kein Anbieter ist konfiguriert. Hinterlege mindestens einen API-Schlüssel.";
+      columnsEl.appendChild(p);
+      return;
     }
+
+    for (const provider of visible) {
+      const col = makeColumn(provider);
+      if (!results) {
+        note(col, "Text eingeben, um zu zählen.");
+      } else {
+        const rows = results.filter((r) => r.provider === provider.key);
+        if (rows.length === 0) note(col, "Keine Modelle gezählt.");
+        for (const r of rows) {
+          const row = document.createElement("div");
+          row.className = "row" + (r.tokens === null ? " failed" : "");
+          const name = document.createElement("span");
+          name.className = "name";
+          name.textContent = r.label;
+          name.title = r.label;
+          const value = document.createElement("span");
+          value.className = "tokens";
+          value.textContent = r.tokens === null ? (r.error || "Fehler") : fmt(r.tokens);
+          row.append(name, value);
+          col.appendChild(row);
+        }
+      }
+      columnsEl.appendChild(col);
+    }
+  }
+
+  function showError(message) {
+    columnsEl.innerHTML = "";
+    const p = document.createElement("p");
+    p.className = "empty error";
+    p.style.gridColumn = "1 / -1";
+    p.textContent = message;
+    columnsEl.appendChild(p);
+  }
+
+  async function loadProviders() {
+    try {
+      const res = await fetch("/api/models");
+      const data = await res.json();
+      configured = new Set(data.models.filter((m) => m.available).map((m) => m.provider));
+    } catch {
+      configured = new Set(PROVIDERS.map((p) => p.key));
+    }
+    renderColumns(null);
   }
 
   async function count() {
     const text = textEl.value;
     statsEl.textContent = `${fmt(text.length)} Zeichen`;
-    if (!text.trim()) { renderMessage("Text eingeben, um die Zählung zu sehen."); statusEl.textContent = ""; return; }
+    if (!text.trim()) {
+      renderColumns(null);
+      statusEl.textContent = "";
+      return;
+    }
 
     controller?.abort();
     controller = new AbortController();
@@ -99,12 +214,15 @@
       });
       const data = await res.json();
       if (mine !== seq) return;
-      if (!res.ok) { renderMessage(data.error || "Fehler beim Zählen", "err"); statusEl.textContent = ""; return; }
-      renderResults(data.results);
+      if (!res.ok) {
+        showError(data.error || "Fehler beim Zählen.");
+      } else {
+        renderColumns(data.results);
+      }
       statusEl.textContent = "";
     } catch (err) {
       if (err.name === "AbortError") return;
-      renderMessage("Verbindung zum Server fehlgeschlagen.", "err");
+      showError("Verbindung zum Server fehlgeschlagen.");
       statusEl.textContent = "";
     }
   }
@@ -113,6 +231,8 @@
     clearTimeout(timer);
     timer = setTimeout(count, 400);
   });
+
+  loadProviders();
 </script>
 </body>
 </html>
