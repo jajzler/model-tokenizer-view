@@ -12,6 +12,10 @@ const MODELS = [
   { id: "gpt-4o-mini", label: "GPT-4o mini", provider: "OpenAI", kind: "local", encoding: "o200k_base" },
   { id: "o3", label: "o3", provider: "OpenAI", kind: "local", encoding: "o200k_base" },
   { id: "gpt-4", label: "GPT-4 (cl100k)", provider: "OpenAI", kind: "local", encoding: "cl100k_base" },
+  { id: "gpt-6.2-astra", label: "GPT-6.2 Astra", provider: "OpenAI", kind: "openai" },
+  { id: "gpt-6.2-sol", label: "GPT-6.2 Sol", provider: "OpenAI", kind: "openai" },
+  { id: "gpt-6.1-terra", label: "GPT-6.1 Terra", provider: "OpenAI", kind: "openai" },
+  { id: "gpt-6-luna", label: "GPT-6 Luna", provider: "OpenAI", kind: "openai" },
 
   { id: "gemini-4-carbon", label: "Gemini 4 Carbon", provider: "Google", kind: "gemini" },
   { id: "gemini-4-neon", label: "Gemini 4 Neon", provider: "Google", kind: "gemini" },
